@@ -16,18 +16,6 @@ function getContext(): AudioContext | null {
   return audioCtx;
 }
 
-const MUTE_KEY = "chopinStars.muted";
-
-export function isMuted(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.localStorage.getItem(MUTE_KEY) === "1";
-}
-
-export function setMuted(muted: boolean) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
-}
-
 function playTone(
   ctx: AudioContext,
   freq: number,
@@ -50,7 +38,6 @@ function playTone(
 
 // โน้ตไล่ขึ้น C5 → E5 → G5 เสียงร่าเริงสั้นๆ
 export function playPositive() {
-  if (isMuted()) return;
   const ctx = getContext();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -60,14 +47,12 @@ export function playPositive() {
 
 // โน้ตเดียวโทนกลาง A4 สั้นๆ ไม่ไล่ลง ไม่ minor key กันฟังดูเศร้า
 export function playNegative() {
-  if (isMuted()) return;
   const ctx = getContext();
   if (!ctx) return;
   playTone(ctx, 440, ctx.currentTime, 0.12, 0.14);
 }
 
 export function playTap() {
-  if (isMuted()) return;
   const ctx = getContext();
   if (!ctx) return;
   playTone(ctx, 900, ctx.currentTime, 0.05, 0.08);

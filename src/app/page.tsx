@@ -7,7 +7,6 @@ import { fetchTotalStars, insertStarLog } from "@/lib/stars";
 import { playNegative, playPositive, playTap } from "@/lib/sound";
 import { useToast } from "@/hooks/useToast";
 import { ToastBanner } from "@/components/ToastBanner";
-import { MuteButton } from "@/components/MuteButton";
 
 const POSITIVE_STEPS = [1, 2, 5];
 const NEGATIVE_STEPS = [-1, -2, -5];
@@ -96,16 +95,13 @@ export default function HomePage() {
         >
           📅 ปฏิทิน
         </Link>
-        <div className="flex items-center gap-2">
-          <MuteButton />
-          <Link
-            href="/rewards"
-            onClick={playTap}
-            className="flex items-center gap-1 rounded-full bg-white/70 px-3 py-1.5 text-sm text-[var(--color-ink)] shadow-sm ring-1 ring-black/5 backdrop-blur transition active:scale-95"
-          >
-            🎁 ของรางวัล
-          </Link>
-        </div>
+        <Link
+          href="/rewards"
+          onClick={playTap}
+          className="flex items-center gap-1 rounded-full bg-white/70 px-3 py-1.5 text-sm text-[var(--color-ink)] shadow-sm ring-1 ring-black/5 backdrop-blur transition active:scale-95"
+        >
+          🎁 ของรางวัล
+        </Link>
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center gap-12 px-6 pb-10">

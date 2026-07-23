@@ -13,7 +13,6 @@ import type { Reward } from "@/lib/supabase";
 import { playPositive, playTap } from "@/lib/sound";
 import { useToast } from "@/hooks/useToast";
 import { ToastBanner } from "@/components/ToastBanner";
-import { MuteButton } from "@/components/MuteButton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { RewardFormModal } from "@/components/RewardFormModal";
 
@@ -121,7 +120,7 @@ export default function RewardsPage() {
         <h1 className="text-sm font-medium text-[var(--color-ink)]/70">
           ของรางวัล{total !== null ? ` · ⭐ ${total}` : ""}
         </h1>
-        <MuteButton />
+        <span className="w-[62px]" aria-hidden="true" />
       </header>
 
       <main className="flex flex-1 flex-col gap-4 px-5 py-6">

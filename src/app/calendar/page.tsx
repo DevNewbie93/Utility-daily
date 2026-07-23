@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchLogsInRange } from "@/lib/stars";
 import type { StarLog } from "@/lib/supabase";
 import { playTap } from "@/lib/sound";
-import { MuteButton } from "@/components/MuteButton";
 import { DayDetailSheet } from "@/components/DayDetailSheet";
 import {
   THAI_WEEKDAYS_SHORT,
@@ -91,7 +90,7 @@ export default function CalendarPage() {
         <h1 className="text-sm font-medium text-[var(--color-ink)]/70">
           ปฏิทิน
         </h1>
-        <MuteButton />
+        <span className="w-[62px]" aria-hidden="true" />
       </header>
 
       <main className="flex flex-1 flex-col items-center gap-4 px-5 py-6">
