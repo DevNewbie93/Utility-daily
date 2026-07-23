@@ -1,64 +1,206 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { fetchTotalStars, insertStarLog } from "@/lib/stars";
+import { playNegative, playPositive, playTap } from "@/lib/sound";
+import { useToast } from "@/hooks/useToast";
+import { ToastBanner } from "@/components/ToastBanner";
+import { MuteButton } from "@/components/MuteButton";
+
+const POSITIVE_STEPS = [1, 2, 5];
+const NEGATIVE_STEPS = [-1, -2, -5];
+
+export default function HomePage() {
+  const [total, setTotal] = useState<number | null>(null);
+  const [error, setError] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editValue, setEditValue] = useState("");
+  const { toastMessage, showToast } = useToast();
+
+  const load = useCallback(async () => {
+    setError(false);
+    try {
+      const t = await fetchTotalStars();
+      setTotal(t);
+    } catch {
+      setError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch on mount
+    load();
+    function onVisible() {
+      if (document.visibilityState === "visible") load();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", load);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", load);
+    };
+  }, [load]);
+
+  async function handleAdjust(delta: number) {
+    if (total === null) return;
+    setTotal((t) => (t ?? 0) + delta);
+    if (delta > 0) playPositive();
+    else playNegative();
+    showToast(delta > 0 ? `+${delta} ดาว 🎉` : `${delta} ดาว`);
+    try {
+      await insertStarLog({ delta, type: "adjust" });
+    } catch {
+      setTotal((t) => (t ?? 0) - delta);
+      showToast("บันทึกไม่สำเร็จ ลองอีกครั้งนะ");
+    }
+  }
+
+  function startEdit() {
+    if (total === null) return;
+    setEditValue(String(total));
+    setEditing(true);
+    playTap();
+  }
+
+  async function confirmEdit() {
+    const newValue = Math.round(Number(editValue));
+    if (total === null || !Number.isFinite(newValue)) {
+      setEditing(false);
+      return;
+    }
+    const delta = newValue - total;
+    setEditing(false);
+    if (delta === 0) return;
+    const previous = total;
+    setTotal(newValue);
+    try {
+      await insertStarLog({ delta, type: "direct_set" });
+      playPositive();
+    } catch {
+      setTotal(previous);
+      showToast("บันทึกไม่สำเร็จ ลองอีกครั้งนะ");
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="flex min-h-screen flex-col">
+      <ToastBanner message={toastMessage} />
+
+      <header className="flex items-center justify-between px-5 pt-5">
+        <Link
+          href="/calendar"
+          onClick={playTap}
+          className="flex items-center gap-1 rounded-full bg-white/70 px-3 py-1.5 text-sm text-[var(--color-ink)] shadow-sm ring-1 ring-black/5 backdrop-blur transition active:scale-95"
+        >
+          📅 ปฏิทิน
+        </Link>
+        <div className="flex items-center gap-2">
+          <MuteButton />
+          <Link
+            href="/rewards"
+            onClick={playTap}
+            className="flex items-center gap-1 rounded-full bg-white/70 px-3 py-1.5 text-sm text-[var(--color-ink)] shadow-sm ring-1 ring-black/5 backdrop-blur transition active:scale-95"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            🎁 ของรางวัล
+          </Link>
         </div>
+      </header>
+
+      <main className="flex flex-1 flex-col items-center justify-center gap-12 px-6 pb-10">
+        {error && (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p className="text-[var(--color-cool-text)]">
+              เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้งนะ
+            </p>
+            <button
+              onClick={load}
+              className="rounded-full bg-[var(--color-cool-bg)] px-5 py-2 text-sm font-medium text-[var(--color-cool-text)] active:scale-95"
+            >
+              ลองใหม่
+            </button>
+          </div>
+        )}
+
+        {!error && total === null && (
+          <div className="flex animate-pulse flex-col items-center gap-8">
+            <div className="h-28 w-48 rounded-3xl bg-black/5" />
+            <div className="grid w-full max-w-sm grid-cols-3 gap-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-16 rounded-2xl bg-black/5" />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!error && total !== null && (
+          <>
+            {editing ? (
+              <div className="flex flex-col items-center gap-5">
+                <input
+                  type="number"
+                  autoFocus
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  className="w-48 rounded-2xl border border-black/10 bg-white py-2 text-center text-5xl font-bold text-[var(--color-ink)] outline-none focus:border-[var(--color-positive-text)]"
+                />
+                <div className="flex gap-3">
+                  <button
+                    onClick={confirmEdit}
+                    className="rounded-full bg-[var(--color-positive-bg)] px-6 py-2 font-medium text-[var(--color-positive-text)] transition active:scale-95"
+                  >
+                    ✓ บันทึก
+                  </button>
+                  <button
+                    onClick={() => setEditing(false)}
+                    className="rounded-full bg-[var(--color-cool-bg)] px-6 py-2 font-medium text-[var(--color-cool-text)] transition active:scale-95"
+                  >
+                    ✕ ยกเลิก
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={startEdit}
+                className="flex flex-col items-center gap-1 transition active:scale-95"
+                aria-label="แตะเพื่อแก้ไขจำนวนดาว"
+              >
+                <motion.div
+                  key={total}
+                  initial={{ scale: 0.88 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 14 }}
+                  className="text-[96px] font-bold leading-none text-[var(--color-ink)] sm:text-[120px]"
+                >
+                  {total}
+                </motion.div>
+                <div className="text-4xl">⭐</div>
+              </button>
+            )}
+
+            <div className="grid w-full max-w-sm grid-cols-3 gap-3">
+              {POSITIVE_STEPS.map((n) => (
+                <button
+                  key={n}
+                  onClick={() => handleAdjust(n)}
+                  className="rounded-2xl bg-[var(--color-positive-bg)] py-4 text-xl font-semibold text-[var(--color-positive-text)] shadow-sm transition active:scale-90"
+                >
+                  +{n}
+                </button>
+              ))}
+              {NEGATIVE_STEPS.map((n) => (
+                <button
+                  key={n}
+                  onClick={() => handleAdjust(n)}
+                  className="rounded-2xl bg-[var(--color-cool-bg)] py-4 text-xl font-semibold text-[var(--color-cool-text)] shadow-sm transition active:scale-90"
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </main>
     </div>
   );

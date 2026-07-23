@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ดาวโชแปง (Chopin Stars)
 
-## Getting Started
+แอพติดตามดาวทำความดีของโชแปง ให้พ่อกับแม่ใช้ร่วมกันจากมือถือคนละเครื่อง ข้อมูล sync ผ่าน Supabase กลาง
 
-First, run the development server:
+Tech stack: Next.js (App Router) + TypeScript + Tailwind CSS + Supabase, deploy บน Vercel
+
+## 1. ตั้งค่า Supabase
+
+1. สร้างโปรเจคใหม่ที่ [supabase.com](https://supabase.com) (แผนฟรีพอ)
+2. เปิด **SQL Editor** ในโปรเจค แล้ววางเนื้อหาไฟล์ [`supabase/schema.sql`](./supabase/schema.sql) ทั้งหมด แล้วกด Run
+   - สร้างตาราง `star_logs` (บันทึกทุกการเปลี่ยนแปลงของดาว) และ `rewards` (ของรางวัลที่ตั้งเอง)
+   - เปิด Row Level Security พร้อม policy ให้ anon key อ่าน/เขียนได้ (แอพนี้กันคนนอกด้วย passcode ฝั่ง client แทน ไม่มีระบบ auth ผู้ใช้)
+3. ไปที่ **Project Settings → API** คัดลอกค่า:
+   - `Project URL` → ใช้เป็น `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon public` key → ใช้เป็น `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+## 2. รันโปรเจคบนเครื่อง
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.local.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+แก้ไข `.env.local` ใส่ค่า 3 ตัว:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=xxxx
+NEXT_PUBLIC_APP_PASSCODE=1234
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`NEXT_PUBLIC_APP_PASSCODE` คือรหัสผ่านง่ายๆ กันคนนอกเข้าลิงก์มั่วๆ (เช็คฝั่ง client เท่านั้น ไม่ใช่ระบบความปลอดภัยจริงจัง) ถ้าปล่อยว่างไว้แอพจะไม่ล็อกเลย
 
-## Learn More
+จากนั้นติดตั้งแพ็กเกจและรันเซิร์ฟเวอร์:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+เปิด [http://localhost:3000](http://localhost:3000)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 3. Deploy ขึ้น Vercel
 
-## Deploy on Vercel
+1. Push โค้ดขึ้น GitHub repo
+2. Import repo เข้า [Vercel](https://vercel.com/new)
+3. ในหน้า Environment Variables ของ Vercel ใส่ค่า 3 ตัวเดียวกับ `.env.local`:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_APP_PASSCODE`
+4. กด Deploy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+หลัง deploy เสร็จ ลองเปิดจากมือถือ 2 เครื่อง (ป๊า/หม่ามี๊) กดปุ่ม +/- ฝั่งนึง แล้ว refresh อีกฝั่ง ควรเห็นตัวเลขดาวตรงกัน
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## โครงสร้างข้อมูล
+
+ดูรายละเอียดที่ [`supabase/schema.sql`](./supabase/schema.sql) — ยอดดาวปัจจุบันคำนวณสดจาก `sum(star_logs.delta)` เสมอ ไม่มีการเก็บยอดรวมแยกไว้ที่อื่น เพื่อกันข้อมูลเพี้ยน
+
+## ฟีเจอร์
+
+- หน้าแรก: ตัวเลขดาวตัวใหญ่ตรงกลาง แตะเพื่อแก้ไขตรงๆ, ปุ่ม +1 +2 +5 / -1 -2 -5, เสียงประกอบ, toast แจ้งเตือน
+- `/calendar`: ปฏิทินรายเดือน ดูยอดสุทธิรายวัน แตะวันเพื่อดูประวัติละเอียด
+- `/rewards`: ตารางของรางวัลที่ตั้งเอง เพิ่ม/แก้ไข/ลบได้ พร้อม emoji picker แลกดาวเป็นรางวัล
