@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { fetchTotalStars, insertStarLog } from "@/lib/stars";
 import { playNegative, playPositive, playTap } from "@/lib/sound";
@@ -16,15 +16,23 @@ export default function HomePage() {
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
+  const totalVersionRef = useRef(0);
   const { toastMessage, showToast } = useToast();
 
   const load = useCallback(async () => {
+    const requestedAtVersion = totalVersionRef.current;
     setError(false);
     try {
       const t = await fetchTotalStars();
-      setTotal(t);
+      // A focus refresh can finish after a button press. Do not let that stale
+      // response replace the newer optimistic total shown to the user.
+      if (requestedAtVersion === totalVersionRef.current) {
+        setTotal(t);
+      }
     } catch {
-      setError(true);
+      if (requestedAtVersion === totalVersionRef.current) {
+        setError(true);
+      }
     }
   }, []);
 
@@ -44,6 +52,7 @@ export default function HomePage() {
 
   async function handleAdjust(delta: number) {
     if (total === null) return;
+    totalVersionRef.current += 1;
     setTotal((t) => (t ?? 0) + delta);
     if (delta > 0) playPositive();
     else playNegative();
@@ -73,6 +82,7 @@ export default function HomePage() {
     setEditing(false);
     if (delta === 0) return;
     const previous = total;
+    totalVersionRef.current += 1;
     setTotal(newValue);
     try {
       await insertStarLog({ delta, type: "direct_set" });
@@ -164,6 +174,8 @@ export default function HomePage() {
               >
                 <motion.div
                   key={total}
+                  aria-live="polite"
+                  aria-atomic="true"
                   initial={{ scale: 0.88 }}
                   animate={{ scale: 1 }}
                   transition={{ type: "spring", stiffness: 300, damping: 14 }}
