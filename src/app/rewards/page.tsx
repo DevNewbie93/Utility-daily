@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchTotalStars, insertStarLog } from "@/lib/stars";
 import {
   archiveReward,
@@ -13,6 +13,7 @@ import type { Reward } from "@/lib/supabase";
 import { playPositive, playTap } from "@/lib/sound";
 import { useToast } from "@/hooks/useToast";
 import { ToastBanner } from "@/components/ToastBanner";
+import { ErrorBanner } from "@/components/ErrorBanner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { RewardFormModal } from "@/components/RewardFormModal";
 
@@ -26,6 +27,9 @@ export default function RewardsPage() {
   const [editingReward, setEditingReward] = useState<Reward | null>(null);
   const [redeemTarget, setRedeemTarget] = useState<Reward | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<Reward | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
+  const redeemingRef = useRef(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(false);
@@ -88,9 +92,12 @@ export default function RewardsPage() {
   }
 
   async function handleRedeemConfirm() {
-    if (!redeemTarget || total === null) return;
+    if (!redeemTarget || total === null || redeemingRef.current) return;
     const reward = redeemTarget;
     setRedeemTarget(null);
+    redeemingRef.current = true;
+    setRedeeming(true);
+    setAlertMessage(null);
     try {
       await insertStarLog({
         delta: -reward.cost,
@@ -101,13 +108,27 @@ export default function RewardsPage() {
       showToast(`แลก ${reward.icon} ${reward.name} แล้ว 🎉`);
       setTotal((t) => (t ?? 0) - reward.cost);
     } catch {
-      showToast("แลกไม่สำเร็จ ลองอีกครั้งนะ");
+      setAlertMessage("บันทึกดาวไม่สำเร็จ ลองใหม่อีกครั้ง");
+      return;
+    } finally {
+      redeemingRef.current = false;
+      setRedeeming(false);
+    }
+    // Read the real total back from the database after a successful redeem.
+    try {
+      setTotal(await fetchTotalStars());
+    } catch {
+      setAlertMessage("โหลดยอดดาวล่าสุดไม่สำเร็จ ลองใหม่อีกครั้ง");
     }
   }
 
   return (
     <div className="flex min-h-screen flex-col">
       <ToastBanner message={toastMessage} />
+      <ErrorBanner
+        message={alertMessage}
+        onDismiss={() => setAlertMessage(null)}
+      />
 
       <header className="flex items-center justify-between px-5 pt-5">
         <Link
@@ -187,7 +208,7 @@ export default function RewardsPage() {
                       ⭐ {reward.cost}
                     </div>
                     <button
-                      disabled={!affordable}
+                      disabled={!affordable || redeeming}
                       onClick={() => setRedeemTarget(reward)}
                       className={`mt-1 w-full rounded-xl py-2 text-sm font-medium transition active:scale-95 ${
                         affordable

@@ -37,3 +37,18 @@ create policy "anon can insert star_logs" on star_logs for insert with check (tr
 create policy "anon can read rewards" on rewards for select using (true);
 create policy "anon can insert rewards" on rewards for insert with check (true);
 create policy "anon can update rewards" on rewards for update using (true);
+
+-- ยอดดาวรวมคำนวณที่ฐานข้อมูล แอพเรียกผ่าน supabase.rpc("star_total")
+-- (โปรเจกต์ที่มีอยู่แล้ว: รัน supabase/migrations/20261217_star_total.sql)
+create or replace function public.star_total()
+returns bigint
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select coalesce(sum(delta), 0)::bigint from public.star_logs;
+$$;
+
+revoke all on function public.star_total() from public;
+grant execute on function public.star_total() to anon, authenticated;

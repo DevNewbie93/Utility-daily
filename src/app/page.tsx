@@ -7,6 +7,10 @@ import { fetchTotalStars, insertStarLog } from "@/lib/stars";
 import { playNegative, playPositive, playTap } from "@/lib/sound";
 import { useToast } from "@/hooks/useToast";
 import { ToastBanner } from "@/components/ToastBanner";
+import { ErrorBanner } from "@/components/ErrorBanner";
+
+const SAVE_FAILED = "บันทึกดาวไม่สำเร็จ ลองใหม่อีกครั้ง";
+const RELOAD_FAILED = "โหลดยอดดาวล่าสุดไม่สำเร็จ ลองใหม่อีกครั้ง";
 
 const POSITIVE_STEPS = [1, 2, 5];
 const NEGATIVE_STEPS = [-1, -2, -5];
@@ -16,6 +20,14 @@ export default function HomePage() {
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const hasTotalRef = useRef(false);
+
+  useEffect(() => {
+    hasTotalRef.current = total !== null;
+  }, [total]);
   const totalVersionRef = useRef(0);
   const { toastMessage, showToast } = useToast();
 
@@ -31,8 +43,23 @@ export default function HomePage() {
       }
     } catch {
       if (requestedAtVersion === totalVersionRef.current) {
-        setError(true);
+        // Nothing on screen yet: show the full-page retry. Otherwise keep the
+        // number visible and raise the alert.
+        if (hasTotalRef.current) setAlertMessage(RELOAD_FAILED);
+        else setError(true);
       }
+    }
+  }, []);
+
+  // After a save succeeds, read the real total back from the database so the
+  // screen shows what is stored (and picks up taps made on the other phone).
+  const reloadAfterSave = useCallback(async () => {
+    const requestedAtVersion = totalVersionRef.current;
+    try {
+      const t = await fetchTotalStars();
+      if (requestedAtVersion === totalVersionRef.current) setTotal(t);
+    } catch {
+      setAlertMessage(RELOAD_FAILED);
     }
   }, []);
 
@@ -51,7 +78,10 @@ export default function HomePage() {
   }, [load]);
 
   async function handleAdjust(delta: number) {
-    if (total === null) return;
+    if (total === null || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setAlertMessage(null);
     totalVersionRef.current += 1;
     setTotal((t) => (t ?? 0) + delta);
     if (delta > 0) playPositive();
@@ -59,14 +89,19 @@ export default function HomePage() {
     showToast(delta > 0 ? `+${delta} ดาว 🎉` : `${delta} ดาว`);
     try {
       await insertStarLog({ delta, type: "adjust" });
+      await reloadAfterSave();
     } catch {
+      totalVersionRef.current += 1;
       setTotal((t) => (t ?? 0) - delta);
-      showToast("บันทึกไม่สำเร็จ ลองอีกครั้งนะ");
+      setAlertMessage(SAVE_FAILED);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
   function startEdit() {
-    if (total === null) return;
+    if (total === null || savingRef.current) return;
     setEditValue(String(total));
     setEditing(true);
     playTap();
@@ -80,22 +115,34 @@ export default function HomePage() {
     }
     const delta = newValue - total;
     setEditing(false);
-    if (delta === 0) return;
+    if (delta === 0 || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setAlertMessage(null);
     const previous = total;
     totalVersionRef.current += 1;
     setTotal(newValue);
     try {
       await insertStarLog({ delta, type: "direct_set" });
       playPositive();
+      await reloadAfterSave();
     } catch {
+      totalVersionRef.current += 1;
       setTotal(previous);
-      showToast("บันทึกไม่สำเร็จ ลองอีกครั้งนะ");
+      setAlertMessage(SAVE_FAILED);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
   return (
     <div className="flex min-h-screen flex-col">
       <ToastBanner message={toastMessage} />
+      <ErrorBanner
+        message={alertMessage}
+        onDismiss={() => setAlertMessage(null)}
+      />
 
       <header className="flex items-center justify-between px-5 pt-5">
         <Link
@@ -169,7 +216,8 @@ export default function HomePage() {
             ) : (
               <button
                 onClick={startEdit}
-                className="flex flex-col items-center gap-1 transition active:scale-95"
+                disabled={saving}
+                className="flex flex-col items-center gap-1 transition active:scale-95 disabled:cursor-wait"
                 aria-label="แตะเพื่อแก้ไขจำนวนดาว"
               >
                 <motion.div
@@ -192,7 +240,8 @@ export default function HomePage() {
                 <button
                   key={n}
                   onClick={() => handleAdjust(n)}
-                  className="rounded-2xl bg-[var(--color-positive-bg)] py-4 text-xl font-semibold text-[var(--color-positive-text)] shadow-sm transition active:scale-90"
+                  disabled={saving}
+                  className="rounded-2xl bg-[var(--color-positive-bg)] py-4 text-xl font-semibold text-[var(--color-positive-text)] shadow-sm transition active:scale-90 disabled:opacity-50"
                 >
                   +{n}
                 </button>
@@ -201,7 +250,8 @@ export default function HomePage() {
                 <button
                   key={n}
                   onClick={() => handleAdjust(n)}
-                  className="rounded-2xl bg-[var(--color-cool-bg)] py-4 text-xl font-semibold text-[var(--color-cool-text)] shadow-sm transition active:scale-90"
+                  disabled={saving}
+                  className="rounded-2xl bg-[var(--color-cool-bg)] py-4 text-xl font-semibold text-[var(--color-cool-text)] shadow-sm transition active:scale-90 disabled:opacity-50"
                 >
                   {n}
                 </button>

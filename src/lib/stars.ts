@@ -5,7 +5,18 @@ import { supabase, type StarLog, type StarLogType } from "./supabase";
 // first page, so every refresh showed the same old number. Page through all rows.
 const PAGE_SIZE = 1000;
 
+// Preferred path: the database sums star_logs and returns one number
+// (supabase/migrations/20261217_star_total.sql). If that function is missing or
+// errors, fall back to paging through every row so the total is still correct.
 export async function fetchTotalStars(): Promise<number> {
+  const { data, error } = await supabase.rpc("star_total");
+  if (!error && data !== null && Number.isFinite(Number(data))) {
+    return Number(data);
+  }
+  return fetchTotalStarsPaged();
+}
+
+export async function fetchTotalStarsPaged(): Promise<number> {
   let total = 0;
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
