@@ -1,23 +1,45 @@
 import { supabase, type StarLog, type StarLogType } from "./supabase";
 
+// Supabase/PostgREST returns at most 1000 rows per request (project "Max rows"
+// setting). Once star_logs grew past 1000 rows the total froze at the sum of the
+// first page, so every refresh showed the same old number. Page through all rows.
+const PAGE_SIZE = 1000;
+
 export async function fetchTotalStars(): Promise<number> {
-  const { data, error } = await supabase.from("star_logs").select("delta");
-  if (error) throw error;
-  return (data ?? []).reduce((sum, row) => sum + row.delta, 0);
+  let total = 0;
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("star_logs")
+      .select("delta")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    total += rows.reduce((sum, row) => sum + row.delta, 0);
+    if (rows.length < PAGE_SIZE) return total;
+  }
 }
 
 export async function fetchLogsInRange(
   startIso: string,
   endIso: string,
 ): Promise<StarLog[]> {
-  const { data, error } = await supabase
-    .from("star_logs")
-    .select("*")
-    .gte("created_at", startIso)
-    .lt("created_at", endIso)
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return data ?? [];
+  const all: StarLog[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("star_logs")
+      .select("*")
+      .gte("created_at", startIso)
+      .lt("created_at", endIso)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < PAGE_SIZE) return all;
+  }
 }
 
 export async function insertStarLog(input: {
